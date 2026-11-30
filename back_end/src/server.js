@@ -106,6 +106,22 @@ async function deletePastBookings() {
   const [result] = await pool.query('DELETE FROM bookings WHERE booking_date < CURDATE()')
   if (result.affectedRows > 0) {
     console.log(`Deleted ${result.affectedRows} past booking(s)`)
+    notifyBookingsChanged('purged')
+  }
+}
+
+/* ----------------------------------------------------- live updates */
+
+const bookingEventClients = new Set()
+
+function notifyBookingsChanged(reason = 'updated') {
+  const payload = `event: bookings-changed\ndata: ${JSON.stringify({ reason })}\n\n`
+  for (const client of bookingEventClients) {
+    try {
+      client.write(payload)
+    } catch {
+      bookingEventClients.delete(client)
+    }
   }
 }
 
@@ -252,6 +268,32 @@ app.get('/api/health', route(async (_req, res) => {
 
 /* ------------------------------------------------------------ bookings */
 
+// بثّ فوري لتغييرات الحجوزات (إنشاء أو إلغاء) حتى تتحدّث صفحة الحجوزات دون إعادة تحميل.
+app.get('/api/bookings/events', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream')
+  res.setHeader('Cache-Control', 'no-cache')
+  res.setHeader('Connection', 'keep-alive')
+  res.setHeader('X-Accel-Buffering', 'no')
+  res.flushHeaders?.()
+
+  res.write(': connected\n\n')
+  bookingEventClients.add(res)
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': ping\n\n')
+    } catch {
+      clearInterval(heartbeat)
+      bookingEventClients.delete(res)
+    }
+  }, 25000)
+
+  req.on('close', () => {
+    clearInterval(heartbeat)
+    bookingEventClients.delete(res)
+  })
+})
+
 // الحجوزات العامة: أوقات الانشغال فقط، بلا أسماء أو أرقام هاتف.
 // مع clientId يُعاد أيضاً حجوزات هذا الجهاز كاملة لتظهر في «حجوزاتك».
 app.get('/api/bookings', route(async (req, res) => {
@@ -351,6 +393,7 @@ app.post('/api/bookings', route(async (req, res) => {
     throw insertError
   }
 
+  notifyBookingsChanged('created')
   res.status(201).json({ booking })
 }))
 
@@ -388,6 +431,7 @@ app.delete('/api/bookings/:id', route(async (req, res) => {
     return bookingError(res, 404, 'not_found', 'لم يتم العثور على هذا الحجز.')
   }
 
+  notifyBookingsChanged('cancelled')
   res.json({ ok: true })
 }))
 
@@ -421,6 +465,7 @@ app.delete('/api/admin/bookings/:id', requireAdmin, route(async (req, res) => {
     return bookingError(res, 404, 'not_found', 'لم يتم العثور على هذا الحجز.')
   }
 
+  notifyBookingsChanged('admin_cancelled')
   res.json({ ok: true })
 }))
 

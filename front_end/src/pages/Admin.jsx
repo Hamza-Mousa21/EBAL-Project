@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Modal from '../components/Modal.jsx'
-import { api } from '../lib/api.js'
+import { api, subscribeToBookingUpdates } from '../lib/api.js'
 import { getAdminToken } from '../lib/auth.js'
 import {
   SLOTS,
@@ -17,7 +17,7 @@ import {
 
 const FILTERS = [{ id: 'all', name: 'كل الملاعب' }, ...STADIUMS]
 
-function Admin({ isAdmin, navigate, onLogout }) {
+function Admin({ isAdmin, navigate, onLogout, onBookingsChange }) {
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState(null)
@@ -26,36 +26,67 @@ function Admin({ isAdmin, navigate, onLogout }) {
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [now] = useState(() => new Date())
+  const hasLoadedRef = useRef(false)
   // يمنع أن تتجاوز استجابة قديمة استجابة أحدث وصلت قبلها.
   const requestSeq = useRef(0)
 
-  const load = useCallback(async () => {
-    if (!isAdmin) return
+  const load = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!isAdmin) return
 
-    const seq = (requestSeq.current += 1)
-    setStatus((current) => (current === 'ready' ? 'refreshing' : 'loading'))
-
-    try {
-      const data = await api.adminBookings(getAdminToken())
-      if (seq !== requestSeq.current) return
-      setBookings(Array.isArray(data.bookings) ? data.bookings : [])
-      setError('')
-      setStatus('ready')
-    } catch (loadFailure) {
-      if (seq !== requestSeq.current) return
-      if (loadFailure.status === 401) {
-        onLogout()
-        navigate('admin-login', { replace: true })
-        return
+      const seq = (requestSeq.current += 1)
+      if (!silent || !hasLoadedRef.current) {
+        setStatus((current) => (current === 'ready' ? 'refreshing' : 'loading'))
       }
-      setError(loadFailure.message)
-      setStatus('error')
-    }
-  }, [isAdmin, navigate, onLogout])
+
+      try {
+        const data = await api.adminBookings(getAdminToken())
+        if (seq !== requestSeq.current) return
+        hasLoadedRef.current = true
+        setBookings(Array.isArray(data.bookings) ? data.bookings : [])
+        setError('')
+        setStatus('ready')
+      } catch (loadFailure) {
+        if (seq !== requestSeq.current) return
+        if (loadFailure.status === 401) {
+          hasLoadedRef.current = false
+          onLogout()
+          navigate('admin-login', { replace: true })
+          return
+        }
+        if (!silent || !hasLoadedRef.current) {
+          setError(loadFailure.message)
+          setStatus('error')
+        }
+      }
+    },
+    [isAdmin, navigate, onLogout],
+  )
 
   useEffect(() => {
+    if (!isAdmin) {
+      hasLoadedRef.current = false
+      return
+    }
     load()
-  }, [load])
+
+    const syncSilently = () => load({ silent: true })
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncSilently()
+      }
+    }
+
+    window.addEventListener('focus', syncSilently)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    const unsubscribe = subscribeToBookingUpdates(syncSilently)
+
+    return () => {
+      window.removeEventListener('focus', syncSilently)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      unsubscribe()
+    }
+  }, [isAdmin, load])
 
   const today = dateKey(now)
   const upcomingCount = bookings.filter((booking) => isUpcoming(booking, now)).length
@@ -87,6 +118,7 @@ function Admin({ isAdmin, navigate, onLogout }) {
     try {
       await api.adminCancelBooking(getAdminToken(), target.id)
       setTarget(null)
+      onBookingsChange?.()
       await load()
     } catch (deleteError) {
       if (deleteError.status === 401) {
@@ -126,7 +158,7 @@ function Admin({ isAdmin, navigate, onLogout }) {
               <h1 className="display-title page-title mb-0">الحجوزات</h1>
             </div>
             <div className="d-flex gap-2">
-              <button type="button" className="btn btn-ebal-ghost" onClick={load}>
+              <button type="button" className="btn btn-ebal-ghost" onClick={() => load()}>
                 <i className="bi bi-arrow-repeat me-2" aria-hidden="true" />
                 تحديث
               </button>

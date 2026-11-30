@@ -1,6 +1,7 @@
 // الاتصال بخادم الحجوزات (Express).
 const BASE = import.meta.env.VITE_API_URL || '/api'
 const CLIENT_KEY = 'ebal-client-id'
+const BOOKINGS_CHANNEL = 'ebal-bookings'
 
 export class ApiError extends Error {
   constructor(message, status = 0, code = '') {
@@ -96,4 +97,66 @@ export const api = {
       headers: { Authorization: `Bearer ${token}` },
     })
   },
+}
+
+/** يبلغ التبويبات الأخرى في المتصفح نفسه عند تغيّر الحجوزات. */
+export function notifyBookingTabs() {
+  if (typeof BroadcastChannel === 'undefined') return
+  try {
+    const channel = new BroadcastChannel(BOOKINGS_CHANNEL)
+    channel.postMessage({ type: 'changed' })
+    channel.close()
+  } catch {
+    // ignore channel errors
+  }
+}
+
+/** يشترك في التحديثات الفورية للحجوزات عبر الخادم والتبويبات الأخرى. */
+export function subscribeToBookingUpdates(onUpdate) {
+  let active = true
+  let sseConnected = false
+  let hasOpened = false
+  let source = null
+  let channel = null
+
+  const trigger = () => {
+    if (active) onUpdate()
+  }
+
+  if (typeof EventSource !== 'undefined') {
+    source = new EventSource(`${BASE}/bookings/events`)
+    source.onopen = () => {
+      const reconnected = hasOpened
+      hasOpened = true
+      sseConnected = true
+      if (reconnected) trigger()
+    }
+    source.addEventListener('bookings-changed', trigger)
+    source.onerror = () => {
+      sseConnected = false
+    }
+  }
+
+  if (typeof BroadcastChannel !== 'undefined') {
+    try {
+      channel = new BroadcastChannel(BOOKINGS_CHANNEL)
+      channel.onmessage = trigger
+    } catch {
+      channel = null
+    }
+  }
+
+  // احتياط عند تعذّر الاتصال الفوري (SSE): تحديث صامت دوري عندما تكون الصفحة مرئية.
+  const fallbackTimer = window.setInterval(() => {
+    if (!sseConnected && document.visibilityState === 'visible') {
+      trigger()
+    }
+  }, 15000)
+
+  return () => {
+    active = false
+    window.clearInterval(fallbackTimer)
+    source?.close()
+    channel?.close()
+  }
 }

@@ -8,7 +8,7 @@ import Contact from './pages/Contact.jsx'
 import AdminLogin from './pages/AdminLogin.jsx'
 import Admin from './pages/Admin.jsx'
 import { isAdminLoggedIn, logoutAdmin } from './lib/auth.js'
-import { api } from './lib/api.js'
+import { api, notifyBookingTabs, subscribeToBookingUpdates } from './lib/api.js'
 
 const ROUTES = ['home', 'booking', 'about', 'contact', 'admin-login', 'admin']
 
@@ -35,30 +35,67 @@ function App() {
   const [myBookings, setMyBookings] = useState([])
   const [status, setStatus] = useState('loading')
   const [loadError, setLoadError] = useState('')
+  const hasLoadedRef = useRef(false)
   // يمنع أن تتجاوز استجابة قديمة استجابة أحدث وصلت قبلها.
   const requestSeq = useRef(0)
 
-  const refreshBookings = useCallback(async () => {
+  const refreshBookings = useCallback(async ({ silent = false } = {}) => {
     const seq = (requestSeq.current += 1)
-    setStatus((current) => (current === 'ready' ? 'refreshing' : 'loading'))
+    if (!silent || !hasLoadedRef.current) {
+      setStatus((current) => (current === 'ready' ? 'refreshing' : 'loading'))
+    }
 
     try {
       const data = await api.listBookings()
       if (seq !== requestSeq.current) return
+      hasLoadedRef.current = true
       setOccupancy(Array.isArray(data.slots) ? data.slots : [])
       setMyBookings(Array.isArray(data.mine) ? data.mine : [])
       setLoadError('')
       setStatus('ready')
     } catch (error) {
       if (seq !== requestSeq.current) return
-      setLoadError(error.message)
-      setStatus('error')
+      if (!silent || !hasLoadedRef.current) {
+        setLoadError(error.message)
+        setStatus('error')
+      }
     }
   }, [])
 
   useEffect(() => {
     refreshBookings()
   }, [refreshBookings])
+
+  const prevRouteRef = useRef(route)
+  useEffect(() => {
+    if (prevRouteRef.current !== route) {
+      prevRouteRef.current = route
+      if (route === 'booking') {
+        refreshBookings({ silent: true })
+      }
+    }
+  }, [route, refreshBookings])
+
+  useEffect(() => {
+    if (route !== 'booking') return
+
+    const syncSilently = () => refreshBookings({ silent: true })
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncSilently()
+      }
+    }
+
+    window.addEventListener('focus', syncSilently)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    const unsubscribe = subscribeToBookingUpdates(syncSilently)
+
+    return () => {
+      window.removeEventListener('focus', syncSilently)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      unsubscribe()
+    }
+  }, [route, refreshBookings])
 
   useEffect(() => {
     if (!window.location.hash) {
@@ -98,13 +135,20 @@ function App() {
   const addBooking = async (payload) => {
     const result = await api.createBooking(payload)
     await refreshBookings()
+    notifyBookingTabs()
     return result.booking
   }
 
   const removeBooking = async (booking, phone) => {
     await api.cancelBooking(booking.id, phone)
     await refreshBookings()
+    notifyBookingTabs()
   }
+
+  const handleAdminBookingsChange = useCallback(() => {
+    refreshBookings({ silent: true })
+    notifyBookingTabs()
+  }, [refreshBookings])
 
   const handleLogout = () => {
     logoutAdmin()
@@ -120,7 +164,7 @@ function App() {
         myBookings={myBookings}
         status={status}
         loadError={loadError}
-        onRefresh={refreshBookings}
+        onRefresh={() => refreshBookings()}
         onCreate={addBooking}
         onCancel={removeBooking}
       />
@@ -143,6 +187,7 @@ function App() {
         isAdmin={isAdmin}
         navigate={navigate}
         onLogout={handleLogout}
+        onBookingsChange={handleAdminBookingsChange}
       />
     )
   }
