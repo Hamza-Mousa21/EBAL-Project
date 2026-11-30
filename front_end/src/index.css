@@ -1,0 +1,917 @@
+/* ============================================================
+   ملعب عيبال — الثيم الفاتح
+   أبيض دافئ + أخضر الملعب + حدود رقيقة وظلال ناعمة.
+   يعتمد على متغيرات Bootstrap 5.3 (الوضع الفاتح).
+   ============================================================ */
+
+:root {
+  --ebal-bg: #f6f7f3;
+  --ebal-surface: #ffffff;
+  --ebal-surface-2: #f1f4ec;
+  --ebal-line: #e4e8dd;
+  --ebal-line-strong: #d2d9c9;
+  --ebal-text: #16241b;
+  --ebal-muted: #6c7c70;
+  --ebal-green: #12854a;
+  --ebal-green-dark: #0b6236;
+  --ebal-green-soft: #e9f6ee;
+  --ebal-gold: #b57a12;
+  --ebal-danger: #c0392b;
+  --ebal-danger-soft: #fdeeec;
+  --ebal-radius: 1.25rem;
+  --ebal-shadow: 0 1px 2px rgba(20, 40, 26, 0.04), 0 18px 40px -32px rgba(20, 40, 26, 0.35);
+}
+
+[data-bs-theme='light'] {
+  --bs-body-bg: var(--ebal-bg);
+  --bs-body-color: var(--ebal-text);
+  --bs-secondary-color: var(--ebal-muted);
+  --bs-border-color: var(--ebal-line);
+  --bs-primary: var(--ebal-green);
+  --bs-link-color: var(--ebal-green);
+  --bs-link-hover-color: var(--ebal-green-dark);
+  --bs-emphasis-color: var(--ebal-text);
+  --bs-body-font-family: 'Cairo', 'Segoe UI', 'Noto Naskh Arabic', system-ui, sans-serif;
+}
+
+* {
+  -webkit-font-smoothing: antialiased;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  font-family: 'Cairo', 'Segoe UI', 'Noto Naskh Arabic', system-ui, sans-serif;
+  background-color: var(--ebal-bg);
+  color: var(--ebal-text);
+  line-height: 1.75;
+}
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+}
+
+.app-main {
+  flex: 1 0 auto;
+}
+
+/* ---------------------------------------------------------- typography */
+
+.display-title {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ebal-green);
+}
+
+.eyebrow::before {
+  content: '';
+  width: 1.5rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ebal-green);
+}
+
+.text-muted-ebal {
+  color: var(--ebal-muted) !important;
+}
+
+.text-green {
+  color: var(--ebal-green) !important;
+}
+
+.text-gold {
+  color: var(--ebal-gold) !important;
+}
+
+.section {
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+}
+
+/* ------------------------------------------------------------- buttons */
+
+.btn {
+  border-radius: 999px;
+  font-weight: 700;
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease,
+    color 0.16s ease;
+}
+
+.btn-ebal {
+  --bs-btn-color: #ffffff;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-disabled-color: rgba(255, 255, 255, 0.85);
+  background: var(--ebal-green);
+  border: 1px solid var(--ebal-green);
+  box-shadow: 0 10px 24px -16px rgba(18, 133, 74, 0.9);
+  padding: 0.7rem 1.5rem;
+}
+
+.btn-ebal:hover,
+.btn-ebal:focus-visible {
+  background: var(--ebal-green-dark);
+  border-color: var(--ebal-green-dark);
+  transform: translateY(-1px);
+}
+
+.btn-ebal:disabled {
+  background: #b9c7bd;
+  border-color: #b9c7bd;
+  box-shadow: none;
+}
+
+.btn-ebal-ghost {
+  --bs-btn-color: var(--ebal-text);
+  --bs-btn-hover-color: var(--ebal-green-dark);
+  --bs-btn-hover-bg: var(--ebal-green-soft);
+  --bs-btn-hover-border-color: var(--ebal-green);
+  --bs-btn-active-color: var(--ebal-green-dark);
+  --bs-btn-active-bg: var(--ebal-green-soft);
+  --bs-btn-border-color: var(--ebal-line-strong);
+  border: 1px solid var(--ebal-line-strong);
+  background: #ffffff;
+  padding: 0.7rem 1.4rem;
+}
+
+.btn-ebal-gold {
+  --bs-btn-color: #ffffff;
+  --bs-btn-hover-color: #ffffff;
+  background: #1d2a21;
+  border: 1px solid #1d2a21;
+  padding: 0.65rem 1.3rem;
+}
+
+.btn-ebal-gold:hover {
+  background: var(--ebal-green-dark);
+  border-color: var(--ebal-green-dark);
+}
+
+/* -------------------------------------------------------------- header */
+
+.ebal-header {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  border-bottom: 1px solid var(--ebal-line);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+}
+
+.ebal-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  color: var(--ebal-text);
+}
+
+.ebal-brand:hover {
+  color: var(--ebal-text);
+}
+
+.ebal-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.9rem;
+  font-size: 1.3rem;
+  color: #ffffff;
+  background: var(--ebal-green);
+}
+
+.ebal-brand-name {
+  font-weight: 800;
+  font-size: 1.1rem;
+  line-height: 1.1;
+}
+
+.ebal-brand-sub {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ebal-muted);
+}
+
+.ebal-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.15rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ebal-muted);
+  text-decoration: none;
+  transition: color 0.16s ease;
+}
+
+.ebal-nav-link:hover,
+.ebal-nav-link.is-active {
+  color: var(--ebal-green-dark);
+}
+
+.ebal-nav-link::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0.15rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ebal-green);
+  transform: scaleX(0);
+  transition: transform 0.18s ease;
+}
+
+.ebal-nav-link:hover::after,
+.ebal-nav-link.is-active::after {
+  transform: scaleX(1);
+}
+
+@media (max-width: 991.98px) {
+  .navbar-collapse {
+    padding-top: 0.75rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .ebal-nav-link {
+    padding-block: 0.7rem;
+    border-bottom: 1px solid var(--ebal-line);
+  }
+
+  .ebal-nav-link::after {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- hero */
+
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: clamp(32rem, 88vh, 48rem);
+  padding-block: clamp(3rem, 8vw, 6rem);
+  border-bottom: 1px solid var(--ebal-line);
+  background: #12211a;
+}
+
+.hero-media {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-image: url('./assets/hero.jpg');
+  background-size: cover;
+  background-position: center 40%;
+}
+
+/* تدرّج فاتح أسفل الصورة ليدخل بسلاسة في بقية الصفحة */
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(15, 25, 18, 0.18) 0%, rgba(15, 25, 18, 0.05) 35%, rgba(246, 247, 243, 0.75) 82%, var(--ebal-bg) 100%);
+}
+
+.hero-card {
+  width: min(42rem, 100%);
+  padding: clamp(1.75rem, 4vw, 3rem);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: calc(var(--ebal-radius) + 0.4rem);
+  background: rgba(255, 255, 255, 0.93);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 30px 70px -45px rgba(6, 20, 12, 0.8);
+  text-align: center;
+}
+
+.hero-title {
+  font-size: clamp(2.1rem, 5.4vw, 3.6rem);
+  font-weight: 800;
+  line-height: 1.2;
+  margin-bottom: 1rem;
+}
+
+.hero-lead {
+  color: #46564b;
+  font-size: clamp(0.98rem, 1.3vw, 1.1rem);
+  max-width: 32rem;
+  margin-inline: auto;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--ebal-line-strong);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ebal-green-dark);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1.5rem;
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--ebal-line);
+  font-size: 0.88rem;
+  color: var(--ebal-muted);
+}
+
+/* ------------------------------------------------------------- surface */
+
+.surface-card {
+  padding: clamp(1.15rem, 2.4vw, 1.6rem);
+  border: 1px solid var(--ebal-line);
+  border-radius: var(--ebal-radius);
+  background: var(--ebal-surface);
+  box-shadow: var(--ebal-shadow);
+}
+
+.surface-card.is-interactive {
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.surface-card.is-interactive:hover {
+  transform: translateY(-3px);
+  border-color: var(--ebal-line-strong);
+  box-shadow: 0 22px 45px -30px rgba(20, 40, 26, 0.45);
+}
+
+.icon-tile {
+  display: grid;
+  place-items: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 0.85rem;
+  font-size: 1.2rem;
+  color: var(--ebal-green-dark);
+  background: var(--ebal-green-soft);
+}
+
+.step-number {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ebal-line-strong);
+}
+
+/* --------------------------------------------------------------- pages */
+
+.page-head {
+  padding-block: clamp(2rem, 4vw, 3rem) 1.25rem;
+}
+
+.page-title {
+  font-size: clamp(1.8rem, 3.8vw, 2.75rem);
+}
+
+.page-title .text-green {
+  position: relative;
+}
+
+/* ------------------------------------------------------------- schedule */
+
+.day-strip {
+  display: flex;
+  gap: 0.55rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.15rem 0.75rem;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
+
+.day-strip::-webkit-scrollbar {
+  height: 6px;
+}
+
+.day-strip::-webkit-scrollbar-track {
+  background: var(--ebal-surface-2);
+  border-radius: 999px;
+}
+
+.day-strip::-webkit-scrollbar-thumb {
+  background: var(--ebal-line-strong);
+  border-radius: 999px;
+}
+
+.date-chip {
+  flex: 0 0 auto;
+  min-width: 4.4rem;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--ebal-line);
+  border-radius: 0.9rem;
+  background: var(--ebal-surface);
+  color: var(--ebal-text);
+  text-align: center;
+  scroll-snap-align: start;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.date-chip:hover {
+  border-color: var(--ebal-green);
+}
+
+.date-chip.is-selected {
+  border-color: var(--ebal-green);
+  background: var(--ebal-green);
+  color: #ffffff;
+}
+
+.date-chip .dc-weekday {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ebal-muted);
+}
+
+.date-chip .dc-day {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.date-chip .dc-month {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--ebal-muted);
+}
+
+.date-chip .dc-free {
+  display: block;
+  font-size: 0.62rem;
+  color: var(--ebal-green);
+}
+
+.date-chip.is-selected .dc-weekday,
+.date-chip.is-selected .dc-month,
+.date-chip.is-selected .dc-free {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* جدول المواعيد: الوقت × الملعبان */
+.schedule {
+  display: grid;
+  grid-template-columns: minmax(5.5rem, 0.9fr) repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.schedule-head {
+  padding: 0.6rem 0.5rem;
+  text-align: center;
+  border-radius: 0.8rem;
+  background: var(--ebal-surface-2);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ebal-green-dark);
+}
+
+.schedule-head small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--ebal-muted);
+}
+
+.schedule-time {
+  display: grid;
+  place-content: center;
+  padding: 0.5rem;
+  border-radius: 0.8rem;
+  background: var(--ebal-surface-2);
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.schedule-time span {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--ebal-muted);
+}
+
+.slot-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 3.4rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--ebal-line);
+  border-radius: 0.8rem;
+  background: var(--ebal-surface);
+  color: var(--ebal-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.slot-cell small {
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--ebal-muted);
+}
+
+.slot-cell.is-free:hover {
+  border-color: var(--ebal-green);
+  background: var(--ebal-green-soft);
+  transform: translateY(-1px);
+}
+
+.slot-cell.is-free .slot-status {
+  color: var(--ebal-green-dark);
+}
+
+.slot-cell.is-booked {
+  border-color: #f0d4cf;
+  background: var(--ebal-danger-soft);
+  color: #8d2f24;
+  cursor: not-allowed;
+}
+
+.slot-cell.is-booked .slot-status {
+  color: var(--ebal-danger);
+}
+
+.slot-cell.is-passed {
+  background: #f4f5f2;
+  color: #98a49a;
+  border-color: transparent;
+  cursor: not-allowed;
+}
+
+.slot-cell.is-selected {
+  border-color: var(--ebal-green);
+  background: var(--ebal-green);
+  color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(18, 133, 74, 0.15);
+}
+
+.slot-cell.is-selected small,
+.slot-cell.is-selected .slot-status {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* الجوال: قائمة مرنة بدل الجدول */
+.schedule-stack {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.schedule-stack-group {
+  border: 1px solid var(--ebal-line);
+  border-radius: 0.95rem;
+  overflow: hidden;
+  background: var(--ebal-surface);
+}
+
+.schedule-stack-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem 0.85rem;
+  background: var(--ebal-surface-2);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ebal-green-dark);
+}
+
+.schedule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  border-top: 1px solid var(--ebal-line);
+}
+
+.schedule-row-time {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.schedule-row-time small {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--ebal-muted);
+}
+
+.schedule-row-status {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ebal-muted);
+}
+
+.schedule-row.is-booked {
+  background: var(--ebal-danger-soft);
+}
+
+.schedule-row.is-booked .schedule-row-status {
+  color: var(--ebal-danger);
+}
+
+.schedule-row.is-passed {
+  opacity: 0.55;
+}
+
+.schedule-row.is-selected {
+  background: var(--ebal-green-soft);
+}
+
+/* --------------------------------------------------------------- forms */
+
+.form-control,
+.form-select {
+  border-radius: 0.8rem;
+  border-color: var(--ebal-line-strong);
+  background-color: #fbfcfa;
+  padding: 0.65rem 0.9rem;
+  color: var(--ebal-text);
+}
+
+.form-control::placeholder {
+  color: #9aa79d;
+}
+
+.form-control:focus,
+.form-select:focus {
+  background-color: #ffffff;
+  border-color: var(--ebal-green);
+  box-shadow: 0 0 0 0.2rem rgba(18, 133, 74, 0.14);
+}
+
+.form-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ebal-text);
+  margin-bottom: 0.35rem;
+}
+
+.booking-summary {
+  border: 1px dashed var(--ebal-line-strong);
+  border-radius: 0.95rem;
+  background: var(--ebal-surface-2);
+}
+
+.booking-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--ebal-line);
+  border-radius: 0.95rem;
+  background: var(--ebal-surface);
+}
+
+.booking-row.is-past {
+  opacity: 0.6;
+}
+
+.booking-when {
+  min-width: 11rem;
+  flex: 1 1 11rem;
+}
+
+/* --------------------------------------------------------------- modal */
+
+.ebal-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background: rgba(22, 36, 27, 0.35);
+  backdrop-filter: blur(3px);
+}
+
+.ebal-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1055;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+.ebal-modal-card {
+  width: min(30rem, 100%);
+  border: 1px solid var(--ebal-line);
+  border-radius: 1.3rem;
+  background: #ffffff;
+  box-shadow: 0 40px 80px -40px rgba(20, 40, 26, 0.55);
+}
+
+/* -------------------------------------------------------------- footer */
+
+.ebal-footer {
+  margin-top: 3rem;
+  padding-block: 2.5rem 1.5rem;
+  border-top: 1px solid var(--ebal-line);
+  background: #ffffff;
+  color: var(--ebal-muted);
+  font-size: 0.9rem;
+}
+
+.ebal-footer a {
+  color: #34433a;
+  text-decoration: none;
+}
+
+.ebal-footer a:hover {
+  color: var(--ebal-green);
+}
+
+.footer-heading {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ebal-text);
+}
+
+/* --------------------------------------------------------------- misc */
+
+.alert-ebal {
+  border: 1px solid #c8e6d5;
+  border-radius: 0.85rem;
+  background: var(--ebal-green-soft);
+  color: var(--ebal-green-dark);
+}
+
+.alert-ebal-danger {
+  border: 1px solid #f2d2cd;
+  border-radius: 0.85rem;
+  background: var(--ebal-danger-soft);
+  color: #96291d;
+}
+
+.badge-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--ebal-surface-2);
+  color: #4a5a4f;
+}
+
+.badge-soft.is-free {
+  background: var(--ebal-green-soft);
+  color: var(--ebal-green-dark);
+}
+
+.nav-pills .nav-link {
+  color: var(--ebal-muted);
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.nav-pills .nav-link.active {
+  background: var(--ebal-green-soft);
+  color: var(--ebal-green-dark);
+}
+
+.legend-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.2rem;
+  border: 1px solid var(--ebal-line-strong);
+  background: #ffffff;
+}
+
+.legend-dot.is-free {
+  background: var(--ebal-green-soft);
+  border-color: #bde3cb;
+}
+
+.legend-dot.is-selected {
+  background: var(--ebal-green);
+  border-color: var(--ebal-green);
+}
+
+.legend-dot.is-booked {
+  background: var(--ebal-danger-soft);
+  border-color: #e6b4ac;
+}
+
+.legend-dot.is-passed {
+  background: #f0f1ee;
+  border-color: #dfe3da;
+}
+
+/* ------------------------------------------------------ admin + a11y */
+
+.admin-table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--ebal-text);
+  font-size: 0.92rem;
+}
+
+.admin-table thead th {
+  font-size: 0.78rem;
+  border-bottom: 1px solid var(--ebal-line-strong) !important;
+  white-space: nowrap;
+  color: var(--ebal-muted);
+}
+
+.admin-table tbody tr {
+  border-bottom: 1px solid var(--ebal-line);
+}
+
+.admin-table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.admin-table tbody td {
+  padding-block: 0.8rem;
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 1rem;
+  top: -4rem;
+  z-index: 1100;
+  padding: 0.6rem 1rem;
+  border-radius: 0 0 0.6rem 0.6rem;
+  background: var(--ebal-green);
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+
+.skip-link:focus {
+  top: 0;
+  color: #ffffff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ebal-green);
+  outline-offset: 2px;
+}
+
+@media (min-width: 992px) {
+  .position-lg-sticky {
+    position: sticky;
+    top: 6rem;
+  }
+}
+
+::selection {
+  background: rgba(18, 133, 74, 0.18);
+}
+
+/* شاشات صغيرة: جدول المواعيد يبقى مقروءاً */
+@media (max-width: 575.98px) {
+  .schedule {
+    grid-template-columns: minmax(4.2rem, 0.8fr) repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .slot-cell {
+    min-height: 3rem;
+    padding: 0.4rem 0.3rem;
+    font-size: 0.75rem;
+  }
+
+  .schedule-head {
+    padding: 0.4rem 0.2rem;
+    font-size: 0.75rem;
+  }
+
+  .schedule-head small {
+    display: none;
+  }
+}

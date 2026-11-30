@@ -1,0 +1,228 @@
+import { useMemo, useState } from 'react'
+import Modal from '../components/Modal.jsx'
+import {
+  SLOTS,
+  STADIUMS,
+  arNum,
+  dateKey,
+  formatLongDate,
+  formatPhone,
+  isUpcoming,
+  slotStart,
+  stadiumById,
+  slotById,
+} from '../lib/booking.js'
+
+const FILTERS = [{ id: 'all', name: 'كل الملاعب' }, ...STADIUMS]
+
+function Admin({ bookings, onDelete, isAdmin, navigate, onLogout }) {
+  const [filter, setFilter] = useState('all')
+  const [query, setQuery] = useState('')
+  const [target, setTarget] = useState(null)
+  const [now] = useState(() => new Date())
+
+  const today = dateKey(now)
+  const upcomingCount = bookings.filter((booking) => isUpcoming(booking, now)).length
+  const todayCount = bookings.filter((booking) => booking.date === today).length
+
+  const rows = useMemo(() => {
+    const term = query.trim().toLowerCase()
+    return [...bookings]
+      .filter((booking) => filter === 'all' || booking.stadiumId === filter)
+      .filter((booking) => {
+        if (!term) return true
+        return (
+          booking.name.toLowerCase().includes(term) ||
+          booking.phone.toLowerCase().includes(term) ||
+          booking.date.includes(term)
+        )
+      })
+      .sort((a, b) => {
+        const aTime = slotStart(a.date, a.slotId)?.getTime() ?? 0
+        const bTime = slotStart(b.date, b.slotId)?.getTime() ?? 0
+        return aTime - bTime
+      })
+  }, [bookings, filter, query])
+
+  if (!isAdmin) {
+    return (
+      <section className="container py-5 text-center">
+        <span className="icon-tile mx-auto mb-3">
+          <i className="bi bi-shield-lock" aria-hidden="true" />
+        </span>
+        <h1 className="h3 fw-bold">هذه الصفحة للموظفين فقط</h1>
+        <p className="text-muted-ebal mb-4">يجب تسجيل الدخول قبل فتح لوحة الإدارة.</p>
+        <button type="button" className="btn btn-ebal" onClick={() => navigate('admin-login')}>
+          الانتقال إلى دخول الإدارة
+        </button>
+      </section>
+    )
+  }
+
+  return (
+    <>
+      <section className="page-head">
+        <div className="container">
+          <div className="d-flex flex-wrap align-items-end justify-content-between gap-3">
+            <div>
+              <p className="eyebrow mb-2">لوحة الموظفين</p>
+              <h1 className="display-title page-title mb-0">الحجوزات</h1>
+            </div>
+            <button
+              type="button"
+              className="btn btn-ebal-ghost"
+              onClick={() => {
+                onLogout()
+                navigate('home')
+              }}
+            >
+              <i className="bi bi-box-arrow-right me-2" aria-hidden="true" />
+              تسجيل الخروج
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="container py-4 py-lg-5">
+        <div className="row g-3 mb-4">
+          {[
+            { label: 'إجمالي الحجوزات', value: arNum(bookings.length), icon: 'bi-journal-check' },
+            { label: 'قادمة', value: arNum(upcomingCount), icon: 'bi-hourglass-split' },
+            { label: 'اليوم', value: arNum(todayCount), icon: 'bi-calendar-day' },
+            {
+              label: 'مواعيد لكل ملعب / يوم',
+              value: arNum(SLOTS.length),
+              icon: 'bi-grid-3x3-gap',
+            },
+          ].map((stat) => (
+            <div className="col-6 col-lg-3" key={stat.label}>
+              <div className="surface-card h-auto py-3">
+                <div className="d-flex align-items-center justify-content-between mb-2">
+                  <span className="small text-muted-ebal">{stat.label}</span>
+                  <i className={`bi ${stat.icon} text-green`} aria-hidden="true" />
+                </div>
+                <strong className="fs-3 fw-bold">{stat.value}</strong>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="surface-card h-auto">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div className="d-flex flex-wrap gap-2">
+              {FILTERS.map((item) => (
+                <button
+                  type="button"
+                  key={item.id}
+                  className={`btn btn-sm ${filter === item.id ? 'btn-ebal' : 'btn-ebal-ghost'} px-3`}
+                  onClick={() => setFilter(item.id)}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </div>
+            <div className="input-group" style={{ maxWidth: '18rem' }}>
+              <span className="input-group-text bg-transparent text-muted-ebal">
+                <i className="bi bi-search" aria-hidden="true" />
+              </span>
+              <input
+                className="form-control"
+                placeholder="الاسم أو الهاتف أو التاريخ"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label="بحث في الحجوزات"
+              />
+            </div>
+          </div>
+
+          {rows.length === 0 ? (
+            <div className="text-center py-5">
+              <span className="icon-tile mx-auto mb-3">
+                <i className="bi bi-inbox" aria-hidden="true" />
+              </span>
+              <h2 className="h6 fw-bold mb-1">لا توجد حجوزات لعرضها</h2>
+              <p className="small text-muted-ebal mb-0">
+                ستظهر حجوزات اللاعبين الجديدة هنا تلقائياً.
+              </p>
+            </div>
+          ) : (
+            <div className="table-responsive">
+              <table className="table align-middle mb-0 admin-table">
+                <thead>
+                  <tr className="small text-muted-ebal">
+                    <th scope="col">اللاعب</th>
+                    <th scope="col">الهاتف</th>
+                    <th scope="col">الملعب</th>
+                    <th scope="col">التاريخ</th>
+                    <th scope="col">الوقت</th>
+                    <th scope="col" className="text-end">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((booking) => {
+                    const past = !isUpcoming(booking)
+                    return (
+                      <tr key={booking.id} className={past ? 'opacity-50' : ''}>
+                        <td className="fw-semibold">{booking.name}</td>
+                        <td className="text-muted-ebal" dir="ltr">
+                          {formatPhone(booking.phone)}
+                        </td>
+                        <td>{stadiumById(booking.stadiumId).name}</td>
+                        <td>{formatLongDate(booking.date)}</td>
+                        <td>{slotById(booking.slotId)?.label}</td>
+                        <td className="text-end">
+                          <button
+                            type="button"
+                            className="btn btn-ebal-ghost btn-sm px-3"
+                            onClick={() => setTarget(booking)}
+                          >
+                            إلغاء
+                          </button>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <Modal
+        open={!!target}
+        onClose={() => setTarget(null)}
+        icon="bi-x-circle"
+        title="إلغاء هذا الحجز؟"
+        subtitle={
+          target
+            ? `${target.name} · ${stadiumById(target.stadiumId).name} · ${slotById(target.slotId)?.label} · ${formatLongDate(target.date)}`
+            : ''
+        }
+        footer={
+          <>
+            <button type="button" className="btn btn-ebal-ghost" onClick={() => setTarget(null)}>
+              الاحتفاظ به
+            </button>
+            <button
+              type="button"
+              className="btn btn-ebal"
+              onClick={() => {
+                onDelete(target.id)
+                setTarget(null)
+              }}
+            >
+              إلغاء الحجز
+            </button>
+          </>
+        }
+      >
+        <p className="small text-muted-ebal mb-0">
+          إلغاء الموظف لا يطلب رقم الهاتف ويحرّر الموعد فوراً. يُفضّل إبلاغ اللاعب هاتفياً.
+        </p>
+      </Modal>
+    </>
+  )
+}
+
+export default Admin
