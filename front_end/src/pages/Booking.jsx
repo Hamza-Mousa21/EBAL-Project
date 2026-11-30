@@ -1,14 +1,14 @@
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import Modal from '../components/Modal.jsx'
 import {
   BOOKING_WINDOW_DAYS,
   CANCEL_LOCK_HOURS,
   PHONE_DIGITS,
+  PHONE_RULE_MESSAGE,
   SLOTS,
   STADIUMS,
   arNum,
   bookingWindow,
-  createBooking,
   findBookingBySlot,
   formatLongDate,
   formatPhone,
@@ -17,7 +17,6 @@ import {
   isSlotPassed,
   isValidPhone,
   isUpcoming,
-  parsePhone,
   sanitizePhone,
   slotById,
   stadiumById,
@@ -30,36 +29,52 @@ const LEGEND = [
   { className: 'legend-dot is-passed', label: 'انتهى' },
 ]
 
-const TOTAL_SLOTS = SLOTS.length * STADIUMS.length
-
-function Booking({ bookings, onCreate, onDelete }) {
+function Booking({ occupancy, myBookings, status, loadError, onRefresh, onCreate, onCancel }) {
   const days = useMemo(() => bookingWindow(), [])
   const [dayKey, setDayKey] = useState(days[0].key)
-  const [stadiumId, setStadiumId] = useState('')
+  const [stadiumId, setStadiumId] = useState(STADIUMS[0].id)
   const [slotId, setSlotId] = useState('')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
   const formRef = useRef(null)
 
   const [cancelTarget, setCancelTarget] = useState(null)
   const [cancelPhone, setCancelPhone] = useState('')
   const [cancelError, setCancelError] = useState('')
+  const [cancelling, setCancelling] = useState(false)
 
+  const activeStadium = stadiumById(stadiumId)
   const selectedSlot = slotId ? slotById(slotId) : null
-  const selectedStadium = stadiumId ? stadiumById(stadiumId) : null
   const cancelState = cancelTarget ? getCancellationState(cancelTarget) : null
 
-  const myUpcoming = bookings.filter((booking) => isUpcoming(booking)).length
+  const loading = status === 'loading'
+  const refreshing = status === 'refreshing'
+  const upcomingCount = myBookings.filter((booking) => isUpcoming(booking)).length
+
+  const slotsForStadium = SLOTS.map((slot) => ({
+    slot,
+    taken: !!findBookingBySlot(occupancy, stadiumId, dayKey, slot.id),
+    passed: isSlotPassed(dayKey, slot.id),
+    selected: slotId === slot.id,
+  }))
+
+  const freeForStadium = slotsForStadium.filter((item) => !item.taken && !item.passed).length
 
   const chooseDay = (key) => {
     setDayKey(key)
     setError('')
   }
 
-  const chooseSlot = (nextStadiumId, nextSlotId) => {
+  const chooseStadium = (nextStadiumId) => {
     setStadiumId(nextStadiumId)
+    setSlotId('')
+    setError('')
+  }
+
+  const chooseSlot = (nextSlotId) => {
     setSlotId(nextSlotId)
     setError('')
     if (typeof window !== 'undefined' && window.innerWidth < 992) {
@@ -67,20 +82,22 @@ function Booking({ bookings, onCreate, onDelete }) {
     }
   }
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault()
+    if (submitting) return
     setNotice(null)
 
     if (!slotId) {
-      setError('اختر وقتاً متاحاً من الجدول أولاً.')
+      setError('اختر وقتاً متاحاً من جدول الملعب أولاً.')
       return
     }
     if (isSlotPassed(dayKey, slotId)) {
       setError('هذا الموعد بدأ بالفعل، اختر وقتاً لاحقاً.')
       return
     }
-    if (findBookingBySlot(bookings, stadiumId, dayKey, slotId)) {
+    if (findBookingBySlot(occupancy, stadiumId, dayKey, slotId)) {
       setError('تم حجز هذا الموعد للتو. اختر موعداً آخر.')
+      onRefresh?.()
       return
     }
     if (name.trim().length < 2) {
@@ -88,25 +105,41 @@ function Booking({ bookings, onCreate, onDelete }) {
       return
     }
     if (!isValidPhone(phone)) {
-      setError(`رقم الهاتف يجب أن يكون ${arNum(PHONE_DIGITS)} أرقام بالضبط.`)
+      setError(PHONE_RULE_MESSAGE)
       return
     }
 
-    const booking = createBooking({ stadiumId, date: dayKey, slotId, name, phone })
-    onCreate(booking)
-    setNotice({
-      title: 'تم تأكيد الحجز',
-      lines: [
-        `${stadiumById(stadiumId).name} · ${selectedSlot.label}`,
-        formatLongDate(dayKey),
-        `احتفظ بالرقم ${formatPhone(phone)} — ستحتاجه للإلغاء.`,
-      ],
-    })
-    setStadiumId('')
-    setSlotId('')
-    setName('')
-    setPhone('')
+    setSubmitting(true)
     setError('')
+
+    try {
+      const booking = await onCreate({
+        stadiumId,
+        date: dayKey,
+        slotId,
+        name,
+        phone,
+      })
+
+      setNotice({
+        title: 'تم تأكيد الحجز',
+        lines: [
+          `${stadiumById(stadiumId).name} · ${slotById(slotId)?.label}`,
+          formatLongDate(dayKey),
+          `احتفظ بالرقم ${formatPhone(booking?.phone || phone)} — ستحتاجه للإلغاء.`,
+        ],
+      })
+      setSlotId('')
+      setName('')
+      setPhone('')
+    } catch (submitError) {
+      setError(submitError.message)
+      if (submitError.code === 'slot_taken' || submitError.status === 409) {
+        onRefresh?.()
+      }
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const openCancel = (booking) => {
@@ -121,39 +154,39 @@ function Booking({ bookings, onCreate, onDelete }) {
     setCancelError('')
   }
 
-  const confirmCancel = (event) => {
+  const confirmCancel = async (event) => {
     event.preventDefault()
-    if (!cancelTarget) return
+    if (cancelling || !cancelTarget) return
 
     if (!isValidPhone(cancelPhone)) {
-      setCancelError(`أدخل رقم الهاتف المكوّن من ${arNum(PHONE_DIGITS)} أرقام.`)
-      return
-    }
-    if (parsePhone(cancelPhone) !== cancelTarget.phoneKey) {
-      setCancelError('رقم الهاتف غير مطابق لهذا الحجز.')
+      setCancelError(PHONE_RULE_MESSAGE)
       return
     }
 
-    const state = getCancellationState(cancelTarget)
-    if (!state.allowed) {
-      setCancelError(
-        state.reason === 'locked'
-          ? `الإلغاء متاح حتى ${arNum(CANCEL_LOCK_HOURS)} ساعة قبل الموعد. الرجاء الاتصال بالملعب.`
-          : 'بدأ هذا الحجز بالفعل ولا يمكن إلغاؤه.',
-      )
-      return
-    }
+    setCancelling(true)
+    setCancelError('')
 
-    onDelete(cancelTarget.id)
-    setNotice({
-      title: 'تم إلغاء الحجز',
-      lines: [
-        `${stadiumById(cancelTarget.stadiumId).name} · ${slotById(cancelTarget.slotId)?.label}`,
-        formatLongDate(cancelTarget.date),
-        'أصبح الموعد متاحاً للاعبين الآخرين.',
-      ],
-    })
-    closeCancel()
+    try {
+      await onCancel(cancelTarget, cancelPhone)
+      setNotice({
+        title: 'تم إلغاء الحجز',
+        lines: [
+          `${stadiumById(cancelTarget.stadiumId).name} · ${slotById(cancelTarget.slotId)?.label}`,
+          formatLongDate(cancelTarget.date),
+          'أصبح الموعد متاحاً للاعبين الآخرين.',
+        ],
+      })
+      closeCancel()
+    } catch (cancelErrorValue) {
+      if (cancelErrorValue.status === 403) {
+        setCancelError('رقم الهاتف غير مطابق لهذا الحجز.')
+      } else {
+        setCancelError(cancelErrorValue.message)
+      }
+      onRefresh?.()
+    } finally {
+      setCancelling(false)
+    }
   }
 
   return (
@@ -164,16 +197,16 @@ function Booking({ bookings, onCreate, onDelete }) {
           <div className="d-flex flex-wrap align-items-end justify-content-between gap-3">
             <div>
               <h1 className="display-title page-title mb-2">
-                جدول المواعيد <span className="text-green">لكل الملعبين</span>
+                احجز في <span className="text-green">الملعب الذي تريده</span>
               </h1>
               <p className="text-muted-ebal mb-0">
-                كل المواعيد أمامك: المتاح والمحجوز. اختر اليوم ثم اضغط على الموعد الذي
-                تريده. الحجز متاح حتى {arNum(BOOKING_WINDOW_DAYS)} يوماً للأمام.
+                كل ملعب له جدوله المستقل. اختر اليوم ثم الملعب، ثم اضغط على الوقت المتاح.
+                الحجز متاح حتى {arNum(BOOKING_WINDOW_DAYS)} يوماً للأمام.
               </p>
             </div>
             <span className="badge-soft is-free">
               <i className="bi bi-clock-history" aria-hidden="true" />
-              {arNum(myUpcoming)} حجز قادم على هذا الجهاز
+              {arNum(upcomingCount)} حجز قادم على هذا الجهاز
             </span>
           </div>
         </div>
@@ -190,7 +223,8 @@ function Booking({ bookings, onCreate, onDelete }) {
                   اختر اليوم
                 </h2>
                 <span className="small text-muted-ebal">
-                  {arNum(freeSlotCount(bookings, dayKey))} من {arNum(TOTAL_SLOTS)} موعد متاح
+                  {arNum(freeSlotCount(occupancy, dayKey))} من{' '}
+                  {arNum(SLOTS.length * STADIUMS.length)} موعد متاح
                 </span>
               </div>
 
@@ -209,18 +243,18 @@ function Booking({ bookings, onCreate, onDelete }) {
                     </span>
                     <span className="dc-day">{day.day}</span>
                     <span className="dc-month">{day.month}</span>
-                    <span className="dc-free">{arNum(freeSlotCount(bookings, day.key))} متاح</span>
+                    <span className="dc-free">{arNum(freeSlotCount(occupancy, day.key))} متاح</span>
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* ---------------------------------------------------- schedule */}
+            {/* ---------------------------------------------------- stadiums */}
             <div className="surface-card h-auto">
-              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <h2 className="h6 fw-bold mb-0">
                   <span className="text-green me-2">02</span>
-                  اختر الموعد
+                  اختر الملعب
                 </h2>
                 <div className="d-flex flex-wrap gap-3 small text-muted-ebal">
                   {LEGEND.map((item) => (
@@ -232,147 +266,130 @@ function Booking({ bookings, onCreate, onDelete }) {
                 </div>
               </div>
 
-              <p className="small text-muted-ebal mb-3">{formatLongDate(dayKey)}</p>
+              <div className="stadium-tabs" role="tablist" aria-label="الملاعب">
+                {STADIUMS.map((stadium) => {
+                  const free = SLOTS.filter(
+                    (slot) =>
+                      !findBookingBySlot(occupancy, stadium.id, dayKey, slot.id) &&
+                      !isSlotPassed(dayKey, slot.id),
+                  ).length
+                  const selected = stadiumId === stadium.id
 
-              <div className="schedule d-none d-md-grid" aria-label="مواعيد الملعبين">
-                <div className="schedule-head">الوقت</div>
-                {STADIUMS.map((stadium) => (
-                  <div className="schedule-head" key={stadium.id}>
-                    {stadium.name}
-                    <small>{stadium.surface}</small>
-                  </div>
-                ))}
-
-                {SLOTS.map((slot) => (
-                  <Fragment key={slot.id}>
-                    <div className="schedule-time">
-                      {slot.label}
-                      <span>{arNum(slot.minutes)} دقيقة</span>
-                    </div>
-
-                    {STADIUMS.map((stadium) => {
-                      const taken = !!findBookingBySlot(bookings, stadium.id, dayKey, slot.id)
-                      const passed = isSlotPassed(dayKey, slot.id)
-                      const selected = stadiumId === stadium.id && slotId === slot.id
-
-                      if (taken) {
-                        return (
-                          <div
-                            className="slot-cell is-booked"
-                            key={stadium.id}
-                            aria-label={`${stadium.name} ${slot.label} محجوز`}
-                          >
-                            <span className="slot-status">
-                              <i className="bi bi-lock-fill me-1" aria-hidden="true" />
-                              محجوز
-                            </span>
-                            <small>غير متاح</small>
-                          </div>
-                        )
-                      }
-
-                      if (passed) {
-                        return (
-                          <div
-                            className="slot-cell is-passed"
-                            key={stadium.id}
-                            aria-label={`${stadium.name} ${slot.label} انتهى`}
-                          >
-                            <span className="slot-status">انتهى</span>
-                            <small>وقت سابق</small>
-                          </div>
-                        )
-                      }
-
-                      return (
-                        <button
-                          type="button"
-                          key={stadium.id}
-                          className={`slot-cell is-free ${selected ? 'is-selected' : ''}`}
-                          onClick={() => chooseSlot(stadium.id, slot.id)}
-                          aria-pressed={selected}
-                          aria-label={`احجز ${stadium.name} ${slot.label}`}
-                        >
-                          <span className="slot-status">
-                            {selected ? (
-                              <>
-                                <i className="bi bi-check2 me-1" aria-hidden="true" />
-                                اختيارك
-                              </>
-                            ) : (
-                              'متاح'
-                            )}
-                          </span>
-                          <small>{stadium.subtitle}</small>
-                        </button>
-                      )
-                    })}
-                  </Fragment>
-                ))}
+                  return (
+                    <button
+                      type="button"
+                      key={stadium.id}
+                      role="tab"
+                      aria-selected={selected}
+                      className={`stadium-tab ${selected ? 'is-active' : ''}`}
+                      onClick={() => chooseStadium(stadium.id)}
+                    >
+                      <span className="stadium-tab-icon">
+                        <i className={`bi ${stadium.icon}`} aria-hidden="true" />
+                      </span>
+                      <span className="stadium-tab-body">
+                        <span className="stadium-tab-name">{stadium.name}</span>
+                        <span className="stadium-tab-meta">
+                          {stadium.surface} · {stadium.capacity}
+                        </span>
+                      </span>
+                      <span className={`badge-soft ${free > 0 ? 'is-free' : ''}`}>
+                        {arNum(free)}/{arNum(SLOTS.length)} متاح
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
 
-              {/* على الجوال: قائمة مرنة لكل ملعب بدل جدول مضغوط */}
-              <div className="schedule-stack d-md-none" aria-label="مواعيد الملعبين">
-                {STADIUMS.map((stadium) => (
-                  <div className="schedule-stack-group" key={stadium.id}>
-                    <div className="schedule-stack-head">
-                      <span>{stadium.name}</span>
-                      <span className="badge-soft is-free">
-                        {arNum(
-                          SLOTS.filter(
-                            (slot) =>
-                              !findBookingBySlot(bookings, stadium.id, dayKey, slot.id) &&
-                              !isSlotPassed(dayKey, slot.id),
-                          ).length,
-                        )}{' '}
-                        متاح
-                      </span>
-                    </div>
+              <p className="small text-muted-ebal mb-3 mt-3">
+                {formatLongDate(dayKey)} · جدول {activeStadium.name} ·{' '}
+                {arNum(freeForStadium)} موعد متاح
+                {refreshing && (
+                  <span className="ms-2">
+                    <i className="bi bi-arrow-repeat" aria-hidden="true" /> تحديث…
+                  </span>
+                )}
+              </p>
 
-                    {SLOTS.map((slot) => {
-                      const taken = !!findBookingBySlot(bookings, stadium.id, dayKey, slot.id)
-                      const passed = isSlotPassed(dayKey, slot.id)
-                      const selected = stadiumId === stadium.id && slotId === slot.id
+              {loading ? (
+                <div className="text-center py-5 text-muted-ebal">
+                  <i className="bi bi-hourglass-split fs-3 d-block mb-2" aria-hidden="true" />
+                  جارٍ تحميل المواعيد من الخادم…
+                </div>
+              ) : loadError ? (
+                <div className="alert-ebal-danger p-3 small" role="alert">
+                  <i className="bi bi-exclamation-triangle me-2" aria-hidden="true" />
+                  {loadError}
+                  <button
+                    type="button"
+                    className="btn btn-ebal-ghost btn-sm ms-2 px-2 py-0"
+                    onClick={onRefresh}
+                  >
+                    إعادة المحاولة
+                  </button>
+                </div>
+              ) : (
+                <div className="slot-list" aria-label={`مواعيد ${activeStadium.name}`}>
+                  {slotsForStadium.map(({ slot, taken, passed, selected }) => {
+                    const statusLabel = taken ? 'محجوز' : passed ? 'انتهى' : selected ? 'اختيارك' : 'متاح'
 
+                    if (taken || passed) {
                       return (
                         <div
-                          className={`schedule-row ${taken ? 'is-booked' : ''} ${passed ? 'is-passed' : ''} ${selected ? 'is-selected' : ''}`}
                           key={slot.id}
+                          className={`slot-row ${taken ? 'is-booked' : 'is-passed'}`}
+                          aria-label={`${slot.label} ${statusLabel}`}
                         >
-                          <span className="schedule-row-time">
+                          <span className="slot-row-time">
                             {slot.label}
                             <small>{arNum(slot.minutes)} دقيقة</small>
                           </span>
-
-                          {taken ? (
-                            <span className="schedule-row-status">
-                              <i className="bi bi-lock-fill me-1" aria-hidden="true" />
-                              محجوز
-                            </span>
-                          ) : passed ? (
-                            <span className="schedule-row-status">انتهى</span>
-                          ) : (
-                            <button
-                              type="button"
-                              className={`btn btn-sm ${selected ? 'btn-ebal' : 'btn-ebal-ghost'} px-3`}
-                              onClick={() => chooseSlot(stadium.id, slot.id)}
-                              aria-pressed={selected}
-                              aria-label={`احجز ${stadium.name} ${slot.label}`}
-                            >
-                              {selected ? 'اختيارك' : 'احجز'}
-                            </button>
-                          )}
+                          <span className="slot-row-status">
+                            <i
+                              className={`bi ${taken ? 'bi-lock-fill' : 'bi-clock-history'} me-1`}
+                              aria-hidden="true"
+                            />
+                            {statusLabel}
+                          </span>
                         </div>
                       )
-                    })}
-                  </div>
-                ))}
-              </div>
+                    }
+
+                    return (
+                      <button
+                        type="button"
+                        key={slot.id}
+                        className={`slot-row is-free ${selected ? 'is-selected' : ''}`}
+                        onClick={() => chooseSlot(slot.id)}
+                        aria-pressed={selected}
+                        aria-label={`احجز ${slot.label} في ${activeStadium.name}`}
+                      >
+                        <span className="slot-row-time">
+                          {slot.label}
+                          <small>{arNum(slot.minutes)} دقيقة</small>
+                        </span>
+                        <span className="slot-row-status">
+                          {selected ? (
+                            <>
+                              <i className="bi bi-check2 me-1" aria-hidden="true" />
+                              اختيارك
+                            </>
+                          ) : (
+                            <>
+                              متاح
+                              <i className="bi bi-arrow-left ms-2" aria-hidden="true" />
+                            </>
+                          )}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
 
               <p className="small text-muted-ebal mb-0 mt-3">
                 <i className="bi bi-info-circle me-1" aria-hidden="true" />
-                المواعيد المحجوزة تظهر باللون الأحمر، والمواعيد التي مرّ وقتها لا يمكن
-                حجزها.
+                المواعيد المحجوزة تظهر بالأحمر، والمواعيد التي مرّ وقتها لا يمكن حجزها.
               </p>
             </div>
           </div>
@@ -397,9 +414,7 @@ function Booking({ bookings, onCreate, onDelete }) {
                 </div>
                 <div className="d-flex justify-content-between gap-2 small mb-2">
                   <span className="text-muted-ebal">الملعب</span>
-                  <span className="fw-semibold text-end">
-                    {selectedStadium ? selectedStadium.name : 'لم يتم الاختيار'}
-                  </span>
+                  <span className="fw-semibold text-end">{activeStadium.name}</span>
                 </div>
                 <div className="d-flex justify-content-between gap-2 small">
                   <span className="text-muted-ebal">الوقت</span>
@@ -441,7 +456,7 @@ function Booking({ bookings, onCreate, onDelete }) {
                   dir="ltr"
                 />
                 <div className="d-flex justify-content-between form-text text-muted-ebal">
-                  <span>{arNum(PHONE_DIGITS)} أرقام فقط</span>
+                  <span>{arNum(PHONE_DIGITS)} أرقام تبدأ بـ 05</span>
                   <span>
                     {arNum(phone.length)}/{arNum(PHONE_DIGITS)}
                   </span>
@@ -469,9 +484,18 @@ function Booking({ bookings, onCreate, onDelete }) {
                 </div>
               )}
 
-              <button type="submit" className="btn btn-ebal w-100">
-                <i className="bi bi-check2 me-2" aria-hidden="true" />
-                تأكيد الحجز
+              <button type="submit" className="btn btn-ebal w-100" disabled={submitting}>
+                {submitting ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+                    جارٍ الحجز…
+                  </>
+                ) : (
+                  <>
+                    <i className="bi bi-check2 me-2" aria-hidden="true" />
+                    تأكيد الحجز
+                  </>
+                )}
               </button>
               <p className="small text-muted-ebal text-center mt-3 mb-0">
                 إلغاء مجاني حتى {arNum(CANCEL_LOCK_HOURS)} ساعة قبل الموعد.
@@ -485,11 +509,11 @@ function Booking({ bookings, onCreate, onDelete }) {
           <div className="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
             <h2 className="display-title h3 mb-0">حجوزاتك</h2>
             <span className="small text-muted-ebal">
-              محفوظة على هذا الجهاز · {arNum(bookings.length)} حجز
+              محفوظة على الخادم · {arNum(myBookings.length)} حجز
             </span>
           </div>
 
-          {bookings.length === 0 ? (
+          {myBookings.length === 0 ? (
             <div className="surface-card text-center py-5">
               <span className="icon-tile mx-auto mb-3">
                 <i className="bi bi-calendar2-x" aria-hidden="true" />
@@ -501,7 +525,7 @@ function Booking({ bookings, onCreate, onDelete }) {
             </div>
           ) : (
             <div className="d-grid gap-3">
-              {[...bookings]
+              {[...myBookings]
                 .sort((a, b) => (a.date + a.slotId).localeCompare(b.date + b.slotId))
                 .map((booking) => {
                   const state = getCancellationState(booking)
@@ -595,8 +619,13 @@ function Booking({ bookings, onCreate, onDelete }) {
               <button type="button" className="btn btn-ebal-ghost" onClick={closeCancel}>
                 احتفظ بالحجز
               </button>
-              <button type="submit" form="cancel-form" className="btn btn-ebal">
-                تأكيد الإلغاء
+              <button
+                type="submit"
+                form="cancel-form"
+                className="btn btn-ebal"
+                disabled={cancelling}
+              >
+                {cancelling ? 'جارٍ الإلغاء…' : 'تأكيد الإلغاء'}
               </button>
             </>
           )
@@ -638,7 +667,7 @@ function Booking({ bookings, onCreate, onDelete }) {
         ) : (
           <form id="cancel-form" onSubmit={confirmCancel} noValidate>
             <p className="text-muted-ebal mb-3">
-              أدخل رقم الهاتف المستخدم في الحجز. نتحقق منه قبل تحرير الموعد.
+              أدخل رقم الهاتف المستخدم في الحجز. يتحقق منه الخادم قبل تحرير الموعد.
             </p>
             <label className="form-label" htmlFor="cancel-phone">
               رقم الهاتف
@@ -659,7 +688,7 @@ function Booking({ bookings, onCreate, onDelete }) {
               autoFocus
             />
             <div className="form-text text-muted-ebal">
-              {arNum(PHONE_DIGITS)} أرقام بالضبط
+              {arNum(PHONE_DIGITS)} أرقام تبدأ بـ 05
             </div>
             {cancelError && (
               <div className="alert-ebal-danger p-3 small mt-3 mb-0" role="alert">

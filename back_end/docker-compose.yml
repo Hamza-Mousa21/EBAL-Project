@@ -1,0 +1,58 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: ebal-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is missing — add it to back_end/.env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-ebal}
+      MYSQL_USER: ${MYSQL_USER:-ebal}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is missing — add it to back_end/.env}
+      TZ: Asia/Hebron
+    ports:
+      - "3306:3306"
+    volumes:
+      - ebal-mysql-data:/var/lib/mysql
+    healthcheck:
+      test:
+        ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  api:
+    build: .
+    container_name: ebal-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 5000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_USER:-ebal}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is missing — add it to back_end/.env}
+      DB_NAME: ${MYSQL_DATABASE:-ebal}
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is missing — add it to back_end/.env}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET is missing — add it to back_end/.env}
+      TZ: Asia/Hebron
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:5000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  ebal-mysql-data:

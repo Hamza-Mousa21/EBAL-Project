@@ -15,6 +15,7 @@ export const STADIUMS = [
     id: 'stadium-1',
     name: 'الملعب الأول',
     subtitle: 'الملعب الرئيسي',
+    icon: 'bi-flag-fill',
     surface: 'عشب طبيعي',
     capacity: '١١ ضد ١١',
     teams: '11 ضد 11',
@@ -27,6 +28,7 @@ export const STADIUMS = [
     id: 'stadium-2',
     name: 'الملعب الثاني',
     subtitle: 'ملعب التدريب',
+    icon: 'bi-grid-3x3-gap-fill',
     surface: 'عشب صناعي',
     capacity: '٧ ضد ٧',
     teams: '7 ضد 7',
@@ -37,20 +39,25 @@ export const STADIUMS = [
   },
 ]
 
-export const OPEN_HOUR = 16 // 4 مساءً
-export const CLOSE_HOUR = 23 // 11 مساءً
+export const OPEN_HOUR = 16 // 4:00 مساءً
+export const CLOSE_HOUR = 23.5 // 11:30 مساءً
 export const BOOKING_WINDOW_DAYS = 14
 export const CANCEL_LOCK_HOURS = 48
 export const PHONE_DIGITS = 10
 
-// من 4 مساءً حتى 11 مساءً: أربع حصص كاملة (90 دقيقة) ثم الساعة الأخيرة.
-export const SLOTS = [
-  { id: '16:00', start: 16 * 60, end: 17 * 60 + 30 },
-  { id: '17:30', start: 17 * 60 + 30, end: 19 * 60 },
-  { id: '19:00', start: 19 * 60, end: 20 * 60 + 30 },
-  { id: '20:30', start: 20 * 60 + 30, end: 22 * 60 },
-  { id: '22:00', start: 22 * 60, end: 23 * 60 },
-].map((slot) => ({
+// من 4:00 مساءً حتى 11:30 مساءً: خمس حصص متساوية مدة كل منها 90 دقيقة.
+const OPEN_MINUTES = OPEN_HOUR * 60
+const CLOSE_MINUTES = CLOSE_HOUR * 60
+const SLOT_MINUTES = 90
+
+export const SLOTS = Array.from(
+  { length: (CLOSE_MINUTES - OPEN_MINUTES) / SLOT_MINUTES },
+  (_, index) => OPEN_MINUTES + index * SLOT_MINUTES,
+).map((start) => ({
+  id: `${String(Math.floor(start / 60)).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`,
+  start,
+  end: start + SLOT_MINUTES,
+})).map((slot) => ({
   ...slot,
   minutes: slot.end - slot.start,
   label: `${formatTime(slot.start)} – ${formatTime(slot.end)}`,
@@ -120,10 +127,15 @@ export function sanitizePhone(value) {
   return parsePhone(value).slice(0, PHONE_DIGITS)
 }
 
-/** رقم الهاتف يجب أن يكون 10 أرقام بالضبط. */
+/** رقم الهاتف: 10 أرقام ويبدأ بـ 05. */
+export const PHONE_PATTERN = /^05\d{8}$/
+
 export function isValidPhone(value) {
-  return parsePhone(value).length === PHONE_DIGITS
+  return PHONE_PATTERN.test(parsePhone(value))
 }
+
+/** رسالة موحّدة لقاعدة رقم الهاتف. */
+export const PHONE_RULE_MESSAGE = `رقم الهاتف يجب أن يبدأ بـ 05 ويتكوّن من ${arNum(PHONE_DIGITS)} أرقام.`
 
 /** صياغة للعرض: 059 000 0001 */
 export function formatPhone(value) {
@@ -142,13 +154,6 @@ export function slotStart(dateOrKey, slotId) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, slot.start)
 }
 
-export function slotEnd(dateOrKey, slotId) {
-  const date = typeof dateOrKey === 'string' ? parseDateKey(dateOrKey) : dateOrKey
-  const slot = slotById(slotId)
-  if (!slot) return null
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, slot.end)
-}
-
 export function formatLongDate(dateOrKey) {
   const date = typeof dateOrKey === 'string' ? parseDateKey(dateOrKey) : dateOrKey
   return date.toLocaleDateString(LOCALE, {
@@ -159,49 +164,7 @@ export function formatLongDate(dateOrKey) {
   })
 }
 
-export function formatShortDate(dateOrKey) {
-  const date = typeof dateOrKey === 'string' ? parseDateKey(dateOrKey) : dateOrKey
-  return date.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })
-}
-
 /* --------------------------------------------------------------- bookings */
-
-const STORAGE_KEY = 'ebal-stadium-bookings-v1'
-
-export function loadBookings() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-export function saveBookings(bookings) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(bookings))
-  } catch {
-    // Storage full / disabled: the UI still works for this session.
-  }
-  return bookings
-}
-
-export function createBooking({ stadiumId, date, slotId, name, phone }) {
-  return {
-    id:
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `bk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    stadiumId,
-    date,
-    slotId,
-    name: name.trim(),
-    phone: parsePhone(phone),
-    phoneKey: parsePhone(phone),
-    createdAt: new Date().toISOString(),
-  }
-}
 
 export function findBookingBySlot(bookings, stadiumId, dateKeyValue, slotId) {
   return bookings.find(
@@ -251,12 +214,6 @@ export function stadiumById(id) {
   return STADIUMS.find((stadium) => stadium.id === id) || STADIUMS[0]
 }
 
-export function bookedCountForDay(bookings, stadiumId, dayKey) {
-  return bookings.filter(
-    (booking) => booking.stadiumId === stadiumId && booking.date === dayKey,
-  ).length
-}
-
 /** كم حصة ما زالت متاحة في يوم معيّن (الملعبان معاً). */
 export function freeSlotCount(bookings, dayKey, now = new Date()) {
   return STADIUMS.reduce(
@@ -269,14 +226,6 @@ export function freeSlotCount(bookings, dayKey, now = new Date()) {
       ).length,
     0,
   )
-}
-
-export function upcomingBookings(bookings) {
-  return [...bookings].sort((a, b) => {
-    const aStart = slotStart(a.date, a.slotId)?.getTime() ?? 0
-    const bStart = slotStart(b.date, b.slotId)?.getTime() ?? 0
-    return aStart - bStart
-  })
 }
 
 export function isUpcoming(booking, now = new Date()) {

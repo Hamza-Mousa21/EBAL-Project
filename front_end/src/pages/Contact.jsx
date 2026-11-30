@@ -1,5 +1,12 @@
 import { useState } from 'react'
-import { PHONE_DIGITS, STADIUMS, arNum, isValidPhone, sanitizePhone } from '../lib/booking.js'
+import {
+  PHONE_DIGITS,
+  PHONE_RULE_MESSAGE,
+  STADIUMS,
+  arNum,
+  isValidPhone,
+  sanitizePhone,
+} from '../lib/booking.js'
 
 function Contact() {
   const [form, setForm] = useState({ name: '', phone: '', message: '' })
@@ -20,7 +27,7 @@ function Contact() {
       return
     }
     if (form.phone && !isValidPhone(form.phone)) {
-      setError(`رقم الهاتف يجب أن يكون ${arNum(PHONE_DIGITS)} أرقام بالضبط.`)
+      setError(PHONE_RULE_MESSAGE)
       return
     }
     // Front-end only for now; this will POST to the Express back-end later.
@@ -35,7 +42,7 @@ function Contact() {
           <p className="eyebrow mb-2">اتصل بنا</p>
           <h1 className="display-title page-title mb-3">تواصل مع طاقم الملعب</h1>
           <p className="text-muted-ebal mb-0" style={{ maxWidth: '40rem' }}>
-            الاستقبال موجود من ٤ مساءً حتى ١١ مساءً كل يوم. اتصل بالملعب مباشرةً للإلغاء في
+            الاستقبال موجود من ٤ مساءً حتى ١١:٣٠ مساءً كل يوم. اتصل بالملعب مباشرةً للإلغاء في
             اللحظات الأخيرة أو للأغراض المفقودة أو لأي استفسار.
           </p>
         </div>
@@ -89,7 +96,7 @@ function Contact() {
                   <ul className="list-unstyled small d-grid gap-1 mb-0">
                     <li>
                       <i className="bi bi-clock me-2 text-green" aria-hidden="true" />
-                      مفتوح كل يوم · ٤:٠٠ مساءً – ١١:٠٠ مساءً
+                      مفتوح كل يوم · ٤:٠٠ مساءً – ١١:٣٠ مساءً
                     </li>
                     <li>
                       <i className="bi bi-p-circle me-2 text-green" aria-hidden="true" />
@@ -139,7 +146,7 @@ function Contact() {
                       dir="ltr"
                     />
                     <div className="form-text text-muted-ebal">
-                      {arNum(PHONE_DIGITS)} أرقام فقط
+                      {arNum(PHONE_DIGITS)} أرقام تبدأ بـ 05
                     </div>
                   </div>
                   <div className="col-12">

@@ -1,35 +1,39 @@
-// Placeholder admin session. Real authentication will live in the Express
-// back-end; this only keeps the admin screens reachable while the UI is built.
-export const DEMO_ADMIN = { username: 'admin', password: 'ebal2026' }
+// جلسة الإدارة: الخادم يتحقق من بيانات الدخول ويصدر رمزاً (token).
+import { api } from './api.js'
 
-const SESSION_KEY = 'ebal-admin-session'
+const TOKEN_KEY = 'ebal-admin-token'
 
-export function isAdminLoggedIn() {
+// بيانات الدخول الافتراضية على الخادم (تُغيّر عبر متغيرات البيئة).
+export const DEFAULT_ADMIN = { username: 'admin', password: 'ebal2026' }
+
+export function getAdminToken() {
   try {
-    return window.sessionStorage.getItem(SESSION_KEY) === '1'
+    return window.sessionStorage.getItem(TOKEN_KEY) || ''
   } catch {
-    return false
+    return ''
   }
 }
 
-export function loginAdmin(username, password) {
-  const ok =
-    username.trim().toLowerCase() === DEMO_ADMIN.username && password === DEMO_ADMIN.password
+export function isAdminLoggedIn() {
+  return !!getAdminToken()
+}
 
-  if (ok) {
-    try {
-      window.sessionStorage.setItem(SESSION_KEY, '1')
-    } catch {
-      // ignore storage failures
-    }
+/** يرمي ApiError إذا رفض الخادم بيانات الدخول. */
+export async function loginAdmin(username, password) {
+  const { token } = await api.adminLogin(username, password)
+
+  try {
+    window.sessionStorage.setItem(TOKEN_KEY, token)
+  } catch {
+    // ignore storage failures
   }
 
-  return ok
+  return token
 }
 
 export function logoutAdmin() {
   try {
-    window.sessionStorage.removeItem(SESSION_KEY)
+    window.sessionStorage.removeItem(TOKEN_KEY)
   } catch {
     // ignore storage failures
   }

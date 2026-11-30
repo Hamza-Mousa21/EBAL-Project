@@ -26,7 +26,7 @@ function Footer({ navigate }) {
               <span className="ebal-brand-name mb-0">ملعب عيبال</span>
             </div>
             <p className="mb-3">
-              ملعبان منفصلان بإضاءة كاملة، مفتوحان كل يوم من ٤ مساءً حتى ١١ مساءً. احجز
+              ملعبان منفصلان بإضاءة كاملة، مفتوحان كل يوم من ٤ مساءً حتى ١١:٣٠ مساءً. احجز
               أونلاين في أقل من دقيقة والعب تحت الأضواء.
             </p>
             <div className="d-flex gap-2">
@@ -60,7 +60,7 @@ function Footer({ navigate }) {
             <p className="footer-heading mb-3">أوقات العمل</p>
             <ul className="list-unstyled d-grid gap-2 mb-0">
               <li>كل يوم</li>
-              <li className="fw-semibold">٤:٠٠ مساءً – ١١:٠٠ مساءً</li>
+              <li className="fw-semibold">٤:٠٠ مساءً – ١١:٣٠ مساءً</li>
               <li>حصة ٩٠ دقيقة</li>
               <li>حجز حتى ١٤ يوماً</li>
             </ul>

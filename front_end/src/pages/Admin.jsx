@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Modal from '../components/Modal.jsx'
+import { api } from '../lib/api.js'
+import { getAdminToken } from '../lib/auth.js'
 import {
   SLOTS,
   STADIUMS,
@@ -8,18 +10,52 @@ import {
   formatLongDate,
   formatPhone,
   isUpcoming,
+  slotById,
   slotStart,
   stadiumById,
-  slotById,
 } from '../lib/booking.js'
 
 const FILTERS = [{ id: 'all', name: 'كل الملاعب' }, ...STADIUMS]
 
-function Admin({ bookings, onDelete, isAdmin, navigate, onLogout }) {
+function Admin({ isAdmin, navigate, onLogout }) {
   const [filter, setFilter] = useState('all')
   const [query, setQuery] = useState('')
   const [target, setTarget] = useState(null)
+  const [bookings, setBookings] = useState([])
+  const [status, setStatus] = useState('loading')
+  const [error, setError] = useState('')
+  const [deleting, setDeleting] = useState(false)
   const [now] = useState(() => new Date())
+  // يمنع أن تتجاوز استجابة قديمة استجابة أحدث وصلت قبلها.
+  const requestSeq = useRef(0)
+
+  const load = useCallback(async () => {
+    if (!isAdmin) return
+
+    const seq = (requestSeq.current += 1)
+    setStatus((current) => (current === 'ready' ? 'refreshing' : 'loading'))
+
+    try {
+      const data = await api.adminBookings(getAdminToken())
+      if (seq !== requestSeq.current) return
+      setBookings(Array.isArray(data.bookings) ? data.bookings : [])
+      setError('')
+      setStatus('ready')
+    } catch (loadFailure) {
+      if (seq !== requestSeq.current) return
+      if (loadFailure.status === 401) {
+        onLogout()
+        navigate('admin-login', { replace: true })
+        return
+      }
+      setError(loadFailure.message)
+      setStatus('error')
+    }
+  }, [isAdmin, navigate, onLogout])
+
+  useEffect(() => {
+    load()
+  }, [load])
 
   const today = dateKey(now)
   const upcomingCount = bookings.filter((booking) => isUpcoming(booking, now)).length
@@ -43,6 +79,27 @@ function Admin({ bookings, onDelete, isAdmin, navigate, onLogout }) {
         return aTime - bTime
       })
   }, [bookings, filter, query])
+
+  const confirmDelete = async () => {
+    if (!target || deleting) return
+    setDeleting(true)
+
+    try {
+      await api.adminCancelBooking(getAdminToken(), target.id)
+      setTarget(null)
+      await load()
+    } catch (deleteError) {
+      if (deleteError.status === 401) {
+        onLogout()
+        navigate('admin-login', { replace: true })
+        return
+      }
+      setError(deleteError.message)
+      setTarget(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   if (!isAdmin) {
     return (
@@ -68,17 +125,23 @@ function Admin({ bookings, onDelete, isAdmin, navigate, onLogout }) {
               <p className="eyebrow mb-2">لوحة الموظفين</p>
               <h1 className="display-title page-title mb-0">الحجوزات</h1>
             </div>
-            <button
-              type="button"
-              className="btn btn-ebal-ghost"
-              onClick={() => {
-                onLogout()
-                navigate('home')
-              }}
-            >
-              <i className="bi bi-box-arrow-right me-2" aria-hidden="true" />
-              تسجيل الخروج
-            </button>
+            <div className="d-flex gap-2">
+              <button type="button" className="btn btn-ebal-ghost" onClick={load}>
+                <i className="bi bi-arrow-repeat me-2" aria-hidden="true" />
+                تحديث
+              </button>
+              <button
+                type="button"
+                className="btn btn-ebal-ghost"
+                onClick={() => {
+                  onLogout()
+                  navigate('home')
+                }}
+              >
+                <i className="bi bi-box-arrow-right me-2" aria-hidden="true" />
+                تسجيل الخروج
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -135,7 +198,19 @@ function Admin({ bookings, onDelete, isAdmin, navigate, onLogout }) {
             </div>
           </div>
 
-          {rows.length === 0 ? (
+          {error && (
+            <div className="alert-ebal-danger p-3 small mb-4" role="alert">
+              <i className="bi bi-exclamation-triangle me-2" aria-hidden="true" />
+              {error}
+            </div>
+          )}
+
+          {status === 'loading' ? (
+            <div className="text-center py-5 text-muted-ebal">
+              <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+              جارٍ تحميل الحجوزات من الخادم…
+            </div>
+          ) : rows.length === 0 ? (
             <div className="text-center py-5">
               <span className="icon-tile mx-auto mb-3">
                 <i className="bi bi-inbox" aria-hidden="true" />
@@ -207,12 +282,10 @@ function Admin({ bookings, onDelete, isAdmin, navigate, onLogout }) {
             <button
               type="button"
               className="btn btn-ebal"
-              onClick={() => {
-                onDelete(target.id)
-                setTarget(null)
-              }}
+              onClick={confirmDelete}
+              disabled={deleting}
             >
-              إلغاء الحجز
+              {deleting ? 'جارٍ الإلغاء…' : 'إلغاء الحجز'}
             </button>
           </>
         }

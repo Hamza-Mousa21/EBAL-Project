@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Header from './components/header.jsx'
 import Footer from './components/Footer.jsx'
 import Home from './pages/Home.jsx'
@@ -8,7 +8,7 @@ import Contact from './pages/Contact.jsx'
 import AdminLogin from './pages/AdminLogin.jsx'
 import Admin from './pages/Admin.jsx'
 import { isAdminLoggedIn, logoutAdmin } from './lib/auth.js'
-import { loadBookings, saveBookings } from './lib/booking.js'
+import { api } from './lib/api.js'
 
 const ROUTES = ['home', 'booking', 'about', 'contact', 'admin-login', 'admin']
 
@@ -29,7 +29,36 @@ function readRoute() {
 function App() {
   const [route, setRoute] = useState(readRoute)
   const [isAdmin, setIsAdmin] = useState(isAdminLoggedIn)
-  const [bookings, setBookings] = useState(loadBookings)
+
+  // أوقات الانشغال من الخادم (بلا أسماء أو أرقام)، وحجوزات هذا الجهاز كاملة.
+  const [occupancy, setOccupancy] = useState([])
+  const [myBookings, setMyBookings] = useState([])
+  const [status, setStatus] = useState('loading')
+  const [loadError, setLoadError] = useState('')
+  // يمنع أن تتجاوز استجابة قديمة استجابة أحدث وصلت قبلها.
+  const requestSeq = useRef(0)
+
+  const refreshBookings = useCallback(async () => {
+    const seq = (requestSeq.current += 1)
+    setStatus((current) => (current === 'ready' ? 'refreshing' : 'loading'))
+
+    try {
+      const data = await api.listBookings()
+      if (seq !== requestSeq.current) return
+      setOccupancy(Array.isArray(data.slots) ? data.slots : [])
+      setMyBookings(Array.isArray(data.mine) ? data.mine : [])
+      setLoadError('')
+      setStatus('ready')
+    } catch (error) {
+      if (seq !== requestSeq.current) return
+      setLoadError(error.message)
+      setStatus('error')
+    }
+  }, [])
+
+  useEffect(() => {
+    refreshBookings()
+  }, [refreshBookings])
 
   useEffect(() => {
     if (!window.location.hash) {
@@ -41,16 +70,10 @@ function App() {
       window.scrollTo({ top: 0, behavior: 'auto' })
     }
 
-    const onStorage = (event) => {
-      if (!event.key) setBookings(loadBookings())
-    }
-
     window.addEventListener('hashchange', onHashChange)
-    window.addEventListener('storage', onStorage)
 
     return () => {
       window.removeEventListener('hashchange', onHashChange)
-      window.removeEventListener('storage', onStorage)
     }
   }, [])
 
@@ -72,12 +95,15 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [])
 
-  const addBooking = (booking) => {
-    setBookings((current) => saveBookings([...current, booking]))
+  const addBooking = async (payload) => {
+    const result = await api.createBooking(payload)
+    await refreshBookings()
+    return result.booking
   }
 
-  const removeBooking = (id) => {
-    setBookings((current) => saveBookings(current.filter((booking) => booking.id !== id)))
+  const removeBooking = async (booking, phone) => {
+    await api.cancelBooking(booking.id, phone)
+    await refreshBookings()
   }
 
   const handleLogout = () => {
@@ -88,7 +114,17 @@ function App() {
   let page = <Home navigate={navigate} />
 
   if (route === 'booking') {
-    page = <Booking bookings={bookings} onCreate={addBooking} onDelete={removeBooking} />
+    page = (
+      <Booking
+        occupancy={occupancy}
+        myBookings={myBookings}
+        status={status}
+        loadError={loadError}
+        onRefresh={refreshBookings}
+        onCreate={addBooking}
+        onCancel={removeBooking}
+      />
+    )
   } else if (route === 'about') {
     page = <About navigate={navigate} />
   } else if (route === 'contact') {
@@ -104,8 +140,6 @@ function App() {
   } else if (route === 'admin') {
     page = (
       <Admin
-        bookings={bookings}
-        onDelete={removeBooking}
         isAdmin={isAdmin}
         navigate={navigate}
         onLogout={handleLogout}

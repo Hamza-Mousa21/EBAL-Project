@@ -1,24 +1,31 @@
 import { useEffect, useState } from 'react'
-import { DEMO_ADMIN, loginAdmin } from '../lib/auth.js'
+import { DEFAULT_ADMIN, loginAdmin } from '../lib/auth.js'
 
 function AdminLogin({ navigate, isAdmin, onLogin }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [show, setShow] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     if (isAdmin) navigate('admin', { replace: true })
   }, [isAdmin, navigate])
 
-  const submit = (event) => {
+  const submit = async (event) => {
     event.preventDefault()
-    if (loginAdmin(username, password)) {
+    setSubmitting(true)
+    setError('')
+
+    try {
+      await loginAdmin(username, password)
       onLogin()
       navigate('admin', { replace: true })
-      return
+    } catch (loginError) {
+      setError(loginError.message || 'اسم المستخدم أو كلمة المرور غير صحيحة.')
+    } finally {
+      setSubmitting(false)
     }
-    setError('اسم المستخدم أو كلمة المرور غير صحيحة.')
   }
 
   return (
@@ -100,23 +107,32 @@ function AdminLogin({ navigate, isAdmin, onLogin }) {
                 </div>
               )}
 
-              <button type="submit" className="btn btn-ebal w-100">
-                <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true" />
-                تسجيل الدخول
+              <button type="submit" className="btn btn-ebal w-100" disabled={submitting}>
+                {submitting ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
+                    جارٍ التحقق…
+                  </>
+                ) : (
+                  <>
+                    <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true" />
+                    تسجيل الدخول
+                  </>
+                )}
               </button>
             </form>
 
             <div className="booking-summary p-3 mt-4 small">
               <strong className="d-block mb-1">
                 <i className="bi bi-key me-2" aria-hidden="true" />
-                بيانات تجريبية
+                بيانات الدخول الافتراضية
               </strong>
               <span className="text-muted-ebal">
-                اسم المستخدم <code className="text-green">{DEMO_ADMIN.username}</code> · كلمة
-                المرور <code className="text-green">{DEMO_ADMIN.password}</code>
+                اسم المستخدم <code className="text-green">{DEFAULT_ADMIN.username}</code> · كلمة
+                المرور <code className="text-green">{DEFAULT_ADMIN.password}</code>
               </span>
               <span className="d-block text-muted-ebal mt-1">
-                ستُستبدل هذه البيانات بمصادقة حقيقية في الخادم (Express).
+                يتحقق منها خادم الحجوزات، ويمكن تغييرها عبر ADMIN_USERNAME و ADMIN_PASSWORD.
               </span>
             </div>
 
