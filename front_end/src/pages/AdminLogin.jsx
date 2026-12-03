@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { DEFAULT_ADMIN, loginAdmin } from '../lib/auth.js'
+import { loginAdmin } from '../lib/auth.js'
 
 function AdminLogin({ navigate, isAdmin, onLogin }) {
   const [username, setUsername] = useState('')
@@ -63,7 +63,6 @@ function AdminLogin({ navigate, isAdmin, onLogin }) {
                     setError('')
                   }}
                   autoComplete="username"
-                  placeholder="admin"
                   dir="ltr"
                 />
               </div>
@@ -83,7 +82,6 @@ function AdminLogin({ navigate, isAdmin, onLogin }) {
                       setError('')
                     }}
                     autoComplete="current-password"
-                    placeholder="••••••••"
                     dir="ltr"
                   />
                   <button
@@ -121,20 +119,6 @@ function AdminLogin({ navigate, isAdmin, onLogin }) {
                 )}
               </button>
             </form>
-
-            <div className="booking-summary p-3 mt-4 small">
-              <strong className="d-block mb-1">
-                <i className="bi bi-key me-2" aria-hidden="true" />
-                بيانات الدخول الافتراضية
-              </strong>
-              <span className="text-muted-ebal">
-                اسم المستخدم <code className="text-green">{DEFAULT_ADMIN.username}</code> · كلمة
-                المرور <code className="text-green">{DEFAULT_ADMIN.password}</code>
-              </span>
-              <span className="d-block text-muted-ebal mt-1">
-                يتحقق منها خادم الحجوزات، ويمكن تغييرها عبر ADMIN_USERNAME و ADMIN_PASSWORD.
-              </span>
-            </div>
 
             <button
               type="button"

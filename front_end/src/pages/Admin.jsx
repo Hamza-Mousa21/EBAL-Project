@@ -202,6 +202,18 @@ function Admin({ isAdmin, navigate, onLogout, onBookingsChange }) {
           ))}
         </div>
 
+        <div className="surface-card h-auto mb-4">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+              <span className="small text-muted-ebal d-block mb-1">للمشكلات التقنية</span>
+              <strong>حمزة موسى</strong>
+            </div>
+            <a className="h5 fw-bold text-green text-decoration-none mb-0" href="tel:0594382144" dir="ltr">
+              0594382144
+            </a>
+          </div>
+        </div>
+
         <div className="surface-card h-auto">
           <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
             <div className="d-flex flex-wrap gap-2">

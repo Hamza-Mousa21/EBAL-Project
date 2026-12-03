@@ -284,17 +284,21 @@ function Booking({ occupancy, myBookings, status, loadError, onRefresh, onCreate
                       className={`stadium-tab ${selected ? 'is-active' : ''}`}
                       onClick={() => chooseStadium(stadium.id)}
                     >
-                      <span className="stadium-tab-icon">
-                        <i className={`bi ${stadium.icon}`} aria-hidden="true" />
+                      <span className="stadium-card-image">
+                        <img src={stadium.image} alt={stadium.name} />
                       </span>
-                      <span className="stadium-tab-body">
-                        <span className="stadium-tab-name">{stadium.name}</span>
-                        <span className="stadium-tab-meta">
-                          {stadium.surface} · {stadium.capacity}
+                      <span className="stadium-card-content">
+                        <span className="stadium-tab-body">
+                          <span className="stadium-tab-name">{stadium.name}</span>
+                          <span className="stadium-tab-meta">
+                            {stadium.surface} · {stadium.capacity}
+                          </span>
                         </span>
-                      </span>
-                      <span className={`badge-soft ${free > 0 ? 'is-free' : ''}`}>
-                        {arNum(free)}/{arNum(SLOTS.length)} متاح
+                        <span className="stadium-card-description">{stadium.blurb}</span>
+                        <span className={`stadium-card-availability ${free > 0 ? 'is-free' : ''}`}>
+                          <i className="bi bi-calendar-check" aria-hidden="true" />
+                          {arNum(free)} من {arNum(SLOTS.length)} موعد متاح للحجز
+                        </span>
                       </span>
                     </button>
                   )

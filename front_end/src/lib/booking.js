@@ -1,5 +1,7 @@
 // منطق الحجز لملعب عيبال.
 // كل شيء هنا يعمل على المتصفح فقط (localStorage) حتى تجهز خدمة الـ back-end.
+import heroOne from '../assets/hero.jpg'
+import heroTwo from '../assets/hero.png'
 
 export const LOCALE = 'ar-EG'
 
@@ -16,6 +18,7 @@ export const STADIUMS = [
     name: 'الملعب الأول',
     subtitle: 'الملعب الرئيسي',
     icon: 'bi-flag-fill',
+    image: heroOne,
     surface: 'عشب طبيعي',
     capacity: '١١ ضد ١١',
     teams: '11 ضد 11',
@@ -29,6 +32,7 @@ export const STADIUMS = [
     name: 'الملعب الثاني',
     subtitle: 'ملعب التدريب',
     icon: 'bi-grid-3x3-gap-fill',
+    image: heroTwo,
     surface: 'عشب صناعي',
     capacity: '٧ ضد ٧',
     teams: '7 ضد 7',
