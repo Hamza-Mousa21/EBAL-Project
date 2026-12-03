@@ -438,7 +438,7 @@ function Booking({ occupancy, myBookings, status, loadError, onRefresh, onCreate
                   type="text"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="مثال: حمزة موسى"
+                  placeholder="مثال: علي محمد "
                   autoComplete="name"
                 />
               </div>

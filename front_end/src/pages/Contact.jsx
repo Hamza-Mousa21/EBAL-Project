@@ -51,34 +51,36 @@ function Contact() {
       <section className="section">
         <div className="container">
           <div className="row g-4">
-            <div className="col-lg-5">
+            <div className="col-12">
               <div className="d-grid gap-3">
-                {STADIUMS.map((stadium) => (
-                  <div className="surface-card h-auto" key={stadium.id}>
-                    <div className="d-flex align-items-center gap-3 mb-3">
-                      <span className="icon-tile">
-                        <i className="bi bi-telephone-fill" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <h2 className="h6 fw-bold mb-0">{stadium.name}</h2>
-                        <span className="small text-muted-ebal">
-                          استقبال {stadium.subtitle}
+                <div className="contact-stadiums">
+                  {STADIUMS.map((stadium) => (
+                    <div className="surface-card h-auto" key={stadium.id}>
+                      <div className="d-flex align-items-center gap-3 mb-3">
+                        <span className="icon-tile">
+                          <i className="bi bi-telephone-fill" aria-hidden="true" />
                         </span>
+                        <div>
+                          <h2 className="h6 fw-bold mb-0">{stadium.name}</h2>
+                          <span className="small text-muted-ebal">
+                            استقبال {stadium.subtitle}
+                          </span>
+                        </div>
                       </div>
+                      <a
+                        className="h5 fw-bold text-green text-decoration-none d-inline-block mb-3"
+                        href={`tel:${stadium.phone}`}
+                        dir="ltr"
+                      >
+                        {stadium.phoneDisplay}
+                      </a>
+                      <a className="btn btn-ebal-ghost btn-sm d-block" href={`tel:${stadium.phone}`}>
+                        <i className="bi bi-telephone-outbound me-2" aria-hidden="true" />
+                        اتصل الآن
+                      </a>
                     </div>
-                    <a
-                      className="h5 fw-bold text-green text-decoration-none d-inline-block mb-3"
-                      href={`tel:${stadium.phone}`}
-                      dir="ltr"
-                    >
-                      {stadium.phoneDisplay}
-                    </a>
-                    <a className="btn btn-ebal-ghost btn-sm d-block" href={`tel:${stadium.phone}`}>
-                      <i className="bi bi-telephone-outbound me-2" aria-hidden="true" />
-                      اتصل الآن
-                    </a>
-                  </div>
-                ))}
+                  ))}
+                </div>
 
                 <div className="surface-card h-auto">
                   <div className="d-flex align-items-center gap-3 mb-3">
@@ -107,7 +109,7 @@ function Contact() {
               </div>
             </div>
 
-            <div className="col-lg-7">
+            {/* <div className="col-lg-7">
               <form className="surface-card h-auto" onSubmit={submit} noValidate>
                 <h2 className="h5 fw-bold mb-1">أرسل رسالة</h2>
                 <p className="small text-muted-ebal mb-4">
@@ -182,7 +184,7 @@ function Contact() {
                   إرسال الرسالة
                 </button>
               </form>
-            </div>
+            </div> */}
           </div>
         </div>
       </section>
