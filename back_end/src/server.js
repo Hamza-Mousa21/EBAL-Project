@@ -44,12 +44,19 @@ const SLOT_BY_ID = new Map(SLOTS.map((slot) => [slot.id, slot]))
 
 /* ---------------------------------------------------------- database */
 
+const sslOptions = process.env.DB_SSL === 'true'
+  ? process.env.DB_SSL_CA
+    ? { rejectUnauthorized: true, ca: process.env.DB_SSL_CA }
+    : { rejectUnauthorized: true }
+  : undefined
+
 const pool = mysql.createPool({
   host: process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.DB_PORT) || 3306,
   user: process.env.DB_USER || 'ebal',
   password: process.env.DB_PASSWORD || 'ebalpass',
   database: process.env.DB_NAME || 'ebal',
+  ssl: sslOptions,
   waitForConnections: true,
   connectionLimit: 10,
   dateStrings: true,

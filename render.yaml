@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: ebal-api
+    runtime: docker
+    dockerfilePath: ./back_end/Dockerfile
+    dockerContext: ./back_end
+    healthCheckPath: /api/health
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: 4000
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: ebal
+      - key: DB_SSL
+        value: true
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
